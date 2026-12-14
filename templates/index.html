@@ -251,6 +251,7 @@
   #dl-progress.visible{ display:block; }
   #dl-progress .meta{
     display:flex;
+    align-items:center;
     justify-content:space-between;
     font-family:var(--mono);
     font-size:12px;
@@ -258,6 +259,13 @@
     margin-bottom:6px;
   }
   #dl-progress .meta .pct{ color:var(--source); font-weight:600; }
+  #cancel-download{
+    display:none;
+    padding:5px 9px;
+    color:var(--error);
+    font-size:10px;
+  }
+  #cancel-download.visible{ display:inline-block; }
   #dl-progress .track{
     height:8px;
     border-radius:4px;
@@ -323,6 +331,7 @@
     border-radius:10px;
     overflow:hidden;
   }
+  .chat-shell.settings-expanded{ height:min(820px, 88vh); }
   .chat-toolbar{
     display:flex;
     align-items:end;
@@ -340,6 +349,91 @@
     padding:10px 12px;
     border-radius:6px;
   }
+  .chat-config{
+    display:flex;
+    gap:14px;
+    padding:12px 16px;
+    border-bottom:1px solid var(--line);
+    background:var(--panel);
+  }
+  .chat-config .field{ flex:1; min-width:0; }
+  .chat-config .field input,
+  .chat-config .field select,
+  .advanced-chat .field input,
+  .advanced-chat .field select,
+  .advanced-chat .field textarea{
+    width:100%;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    font:12px var(--mono);
+    padding:8px 10px;
+    border-radius:6px;
+  }
+  .chat-config .field label{ margin-bottom:4px; }
+  .chat-config input:focus, .advanced-chat input:focus,
+  .advanced-chat select:focus, .advanced-chat textarea:focus{ outline:none; border-color:var(--dest); }
+  .chat-settings-hint{ align-self:end; padding-bottom:8px; }
+  .advanced-chat{
+    flex:0 0 auto;
+    padding:0 16px;
+    border-bottom:1px solid var(--line);
+    background:var(--panel);
+  }
+  .advanced-chat[open]{ max-height:52%; overflow-y:auto; }
+  .advanced-chat summary{
+    padding:11px 0;
+    color:var(--muted);
+    cursor:pointer;
+    font:11px var(--mono);
+    text-transform:uppercase;
+    letter-spacing:.08em;
+  }
+  .advanced-chat[open] summary{ color:var(--dest); }
+  .advanced-grid{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:12px;
+    padding:4px 0 16px;
+  }
+  .advanced-heading{
+    grid-column:1/-1;
+    margin:8px 0 -4px;
+    padding-top:8px;
+    border-top:1px solid var(--line);
+    color:var(--source);
+    font:10px var(--mono);
+    text-transform:uppercase;
+    letter-spacing:.08em;
+  }
+  .advanced-chat .field label{
+    display:block;
+    margin-bottom:4px;
+    color:var(--muted);
+    font:10px var(--mono);
+    text-transform:uppercase;
+    letter-spacing:.05em;
+  }
+  .advanced-chat .field-help,
+  .advanced-chat .check-help{
+    display:block;
+    margin-top:4px;
+    color:var(--muted);
+    font-size:10px;
+    line-height:1.4;
+    text-transform:none;
+    letter-spacing:normal;
+  }
+  .advanced-chat .check-field{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+    color:var(--text);
+    font-size:12px;
+  }
+  .advanced-chat .check-field input{ width:auto; margin-top:2px; accent-color:var(--dest); }
+  .advanced-chat .check-content{ display:block; }
+  .advanced-chat textarea{ resize:vertical; min-height:54px; }
   #chat-messages{
     flex:1;
     overflow-y:auto;
@@ -423,7 +517,9 @@
   }
   @media (max-width:600px){
     .wrap{ padding:28px 14px 50px; }
-    .row, .chat-toolbar{ flex-direction:column; align-items:stretch; }
+    .row, .chat-toolbar, .chat-config{ flex-direction:column; align-items:stretch; }
+    .advanced-grid{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .chat-settings-hint{ align-self:auto; padding:0; }
     .chat-shell{ height:70vh; }
     .message{ max-width:94%; }
   }
@@ -490,6 +586,7 @@
     <div class="meta">
       <span id="dl-label">Downloading…</span>
       <span class="pct" id="dl-pct">0%</span>
+      <button type="button" class="ghost" id="cancel-download">Cancel</button>
     </div>
     <div class="track"><div class="bar" id="dl-bar"></div></div>
   </div>
@@ -511,6 +608,68 @@
         <button type="button" class="ghost" id="refresh-models">Refresh</button>
         <button type="button" class="ghost" id="clear-chat">Clear chat</button>
       </div>
+      <div class="chat-config">
+        <div class="field">
+          <label for="chat-n-ctx">Context size</label>
+          <input id="chat-n-ctx" data-model-setting="n_ctx" type="number" min="512" max="131072" step="512" value="4096">
+        </div>
+        <div class="field">
+          <label for="chat-n-gpu-layers">GPU layers</label>
+          <input id="chat-n-gpu-layers" data-model-setting="n_gpu_layers" type="number" min="-1" max="512" step="1" value="-1">
+        </div>
+        <div class="hint chat-settings-hint">-1 = all layers · 0 = CPU. Changes apply on next message.</div>
+      </div>
+      <details class="advanced-chat">
+        <summary>Advanced inference settings</summary>
+        <div class="advanced-grid">
+          <div class="advanced-heading">Model placement and memory</div>
+          <div class="field"><label for="chat-split-mode">Multi-GPU split</label><select id="chat-split-mode" data-model-setting="split_mode"><option value="layer">Layer</option><option value="row">Row</option><option value="none">Single GPU</option></select><small class="field-help">Chooses how model work is divided across GPUs.</small></div>
+          <div class="field"><label for="chat-main-gpu">Main GPU index</label><input id="chat-main-gpu" data-model-setting="main_gpu" type="number" min="0" max="32" step="1" value="0"><small class="field-help">GPU used for primary model buffers.</small></div>
+          <label class="check-field"><input data-model-setting="use_mmap" type="checkbox" checked><span class="check-content">Memory map model<small class="check-help">Loads model data from disk on demand to reduce startup memory use.</small></span></label>
+          <label class="check-field"><input data-model-setting="use_mlock" type="checkbox"><span class="check-content">Lock model in RAM<small class="check-help">Asks the OS to keep model pages in memory; may require permissions and RAM.</small></span></label>
+          <label class="check-field"><input data-model-setting="offload_kqv" type="checkbox" checked><span class="check-content">Offload K/Q/V<small class="check-help">Moves attention cache calculations to the GPU when supported.</small></span></label>
+          <label class="check-field"><input data-model-setting="flash_attn" type="checkbox"><span class="check-content">Flash attention<small class="check-help">Uses a faster, lower-memory attention method if the build and GPU support it.</small></span></label>
+          <label class="check-field"><input data-model-setting="numa" type="checkbox"><span class="check-content">NUMA optimization<small class="check-help">Tunes memory access for multi-socket NUMA systems.</small></span></label>
+
+          <div class="advanced-heading">Context and CPU</div>
+          <div class="field"><label for="chat-threads">Generation threads (0 = auto)</label><input id="chat-threads" data-model-setting="n_threads" type="number" min="0" max="512" value="0"><small class="field-help">CPU threads used while generating each reply.</small></div>
+          <div class="field"><label for="chat-threads-batch">Prompt threads (0 = auto)</label><input id="chat-threads-batch" data-model-setting="n_threads_batch" type="number" min="0" max="512" value="0"><small class="field-help">CPU threads used to process the prompt.</small></div>
+          <div class="field"><label for="chat-batch">Batch size</label><input id="chat-batch" data-model-setting="n_batch" type="number" min="1" max="8192" value="512"><small class="field-help">Maximum prompt tokens processed together; larger values use more memory.</small></div>
+          <div class="field"><label for="chat-ubatch">Micro batch size</label><input id="chat-ubatch" data-model-setting="n_ubatch" type="number" min="1" max="8192" value="512"><small class="field-help">Smaller processing chunks can lower peak memory use.</small></div>
+          <div class="field"><label for="chat-model-seed">Model seed</label><input id="chat-model-seed" data-model-setting="seed" type="number" min="-1" max="2147483647" value="0"><small class="field-help">Seed used during model initialization.</small></div>
+
+          <div class="advanced-heading">RoPE / YaRN context scaling</div>
+          <div class="field"><label for="rope-freq-base">RoPE frequency base</label><input id="rope-freq-base" data-model-setting="rope_freq_base" type="number" min="0" step="any" value="0"><small class="field-help">Overrides the model’s rotary position frequency; 0 keeps its default.</small></div>
+          <div class="field"><label for="rope-freq-scale">RoPE frequency scale</label><input id="rope-freq-scale" data-model-setting="rope_freq_scale" type="number" min="0" step="any" value="0"><small class="field-help">Scales positional frequencies to adjust context length; 0 keeps the default.</small></div>
+          <div class="field"><label for="yarn-ext-factor">YaRN extension factor</label><input id="yarn-ext-factor" data-model-setting="yarn_ext_factor" type="number" min="-1" step="any" value="-1"><small class="field-help">Controls YaRN context extension; -1 uses the model default.</small></div>
+          <div class="field"><label for="yarn-attn-factor">YaRN attention factor</label><input id="yarn-attn-factor" data-model-setting="yarn_attn_factor" type="number" min="0" step="any" value="1"><small class="field-help">Adjusts attention scale when using YaRN.</small></div>
+          <div class="field"><label for="yarn-beta-fast">YaRN beta fast</label><input id="yarn-beta-fast" data-model-setting="yarn_beta_fast" type="number" min="0" step="any" value="32"><small class="field-help">Sets the fast rotation correction for YaRN.</small></div>
+          <div class="field"><label for="yarn-beta-slow">YaRN beta slow</label><input id="yarn-beta-slow" data-model-setting="yarn_beta_slow" type="number" min="0" step="any" value="1"><small class="field-help">Sets the slow rotation correction for YaRN.</small></div>
+          <div class="field"><label for="yarn-orig-ctx">YaRN original context</label><input id="yarn-orig-ctx" data-model-setting="yarn_orig_ctx" type="number" min="0" value="0"><small class="field-help">Original training context length; 0 leaves it unspecified.</small></div>
+
+          <div class="advanced-heading">Sampling and output</div>
+          <div class="field"><label for="chat-temperature">Temperature</label><input id="chat-temperature" data-sampling-setting="temperature" type="number" min="0" max="5" step="0.05" value="0.7"><small class="field-help">Controls randomness; lower values are more consistent.</small></div>
+          <div class="field"><label for="chat-max-tokens">Max output tokens</label><input id="chat-max-tokens" data-sampling-setting="max_tokens" type="number" min="1" max="131072" value="1024"><small class="field-help">Maximum length of the reply.</small></div>
+          <div class="field"><label for="chat-top-k">Top-K</label><input id="chat-top-k" data-sampling-setting="top_k" type="number" min="0" max="10000" value="40"><small class="field-help">Limits each choice to the K most likely next tokens; 0 disables it.</small></div>
+          <div class="field"><label for="chat-top-p">Top-P</label><input id="chat-top-p" data-sampling-setting="top_p" type="number" min="0" max="1" step="0.01" value="0.95"><small class="field-help">Keeps the smallest likely-token set reaching this probability.</small></div>
+          <div class="field"><label for="chat-min-p">Min-P</label><input id="chat-min-p" data-sampling-setting="min_p" type="number" min="0" max="1" step="0.01" value="0.05"><small class="field-help">Drops tokens too unlikely compared with the best token.</small></div>
+          <div class="field"><label for="chat-typical-p">Typical-P</label><input id="chat-typical-p" data-sampling-setting="typical_p" type="number" min="0" max="1" step="0.01" value="1"><small class="field-help">Filters tokens by how typical they are; 1 disables it.</small></div>
+          <div class="field"><label for="chat-repeat-penalty">Repeat penalty</label><input id="chat-repeat-penalty" data-sampling-setting="repeat_penalty" type="number" min="0" max="2" step="0.01" value="1"><small class="field-help">Discourages reusing recent tokens; 1 disables it.</small></div>
+          <div class="field"><label for="chat-presence-penalty">Presence penalty</label><input id="chat-presence-penalty" data-sampling-setting="presence_penalty" type="number" min="-2" max="2" step="0.01" value="0"><small class="field-help">Encourages introducing topics that have not appeared yet.</small></div>
+          <div class="field"><label for="chat-frequency-penalty">Frequency penalty</label><input id="chat-frequency-penalty" data-sampling-setting="frequency_penalty" type="number" min="-2" max="2" step="0.01" value="0"><small class="field-help">Penalizes tokens in proportion to how often they appeared.</small></div>
+          <div class="field"><label for="chat-tfs-z">Tail-free sampling Z</label><input id="chat-tfs-z" data-sampling-setting="tfs_z" type="number" min="0" max="10" step="0.01" value="1"><small class="field-help">Filters the probability tail; 1 largely disables this filter.</small></div>
+          <div class="field"><label for="chat-sampling-seed">Sampling seed (blank = random)</label><input id="chat-sampling-seed" data-sampling-setting="sampling_seed" type="number" min="-1" max="2147483647"><small class="field-help">A fixed seed makes sampling repeatable for the same setup.</small></div>
+          <div class="field"><label for="chat-stop">Stop sequences (one per line)</label><textarea id="chat-stop" data-sampling-setting="stop" rows="2" placeholder="Optional stop text"></textarea><small class="field-help">Generation stops when it produces any listed text.</small></div>
+          <div class="field"><label for="chat-mirostat-mode">Mirostat mode</label><select id="chat-mirostat-mode" data-sampling-setting="mirostat_mode"><option value="0">Off</option><option value="1">Mirostat 1</option><option value="2">Mirostat 2</option></select><small class="field-help">Adaptive sampling that aims for a target level of surprise.</small></div>
+          <div class="field"><label for="chat-mirostat-tau">Mirostat target tau</label><input id="chat-mirostat-tau" data-sampling-setting="mirostat_tau" type="number" min="0" max="20" step="0.1" value="5"><small class="field-help">Target surprise level used by Mirostat.</small></div>
+          <div class="field"><label for="chat-mirostat-eta">Mirostat learning eta</label><input id="chat-mirostat-eta" data-sampling-setting="mirostat_eta" type="number" min="0" max="1" step="0.01" value="0.1"><small class="field-help">How quickly Mirostat adjusts toward its target.</small></div>
+          <label class="check-field"><input data-sampling-setting="json_mode" type="checkbox"><span class="check-content">Request JSON output<small class="check-help">Asks the model for a valid JSON object (backend support required).</small></span></label>
+          <label class="check-field"><input data-sampling-setting="logprobs" type="checkbox"><span class="check-content">Return token log probabilities<small class="check-help">Includes likelihood details for generated tokens in the response.</small></span></label>
+          <div class="field"><label for="chat-top-logprobs">Top log probabilities</label><input id="chat-top-logprobs" data-sampling-setting="top_logprobs" type="number" min="0" max="20" value="5"><small class="field-help">Number of alternative token likelihoods to return.</small></div>
+          <div class="field"><label for="chat-logit-bias">Logit bias (JSON token ID: bias)</label><textarea id="chat-logit-bias" data-sampling-setting="logit_bias" rows="2" placeholder='{"1234": -100}'></textarea><small class="field-help">Raises or lowers chosen token IDs; strong values can force or block them.</small></div>
+          <div class="field"><label for="chat-response-format">Response format (JSON)</label><textarea id="chat-response-format" data-sampling-setting="response_format" rows="2" placeholder='Optional, e.g. {"type":"json_object"}'></textarea><small class="field-help">Optional JSON format settings for constrained output.</small></div>
+        </div>
+      </details>
       <div id="chat-messages"></div>
       <div id="chat-error" role="alert"></div>
       <form class="chat-composer" id="chat-form">
@@ -533,8 +692,9 @@
           <input id="ollama-name" type="text" placeholder="my-local-model" required>
         </div>
         <div class="field">
-          <label for="ollama-temperature">Temperature (optional)</label>
-          <input id="ollama-temperature" type="number" min="0" max="2" step="0.1" placeholder="0.7">
+          <label for="ollama-temperature">Temperature</label>
+          <input id="ollama-temperature" type="number" min="0" max="2" step="0.05" value="0.7">
+          <div class="hint">Lower values make replies more predictable.</div>
         </div>
       </div>
       <div class="field">
@@ -542,6 +702,26 @@
         <textarea id="ollama-system" rows="6" placeholder="You are a concise and helpful assistant."></textarea>
         <div class="hint">These instructions become the <code>SYSTEM</code> section of the generated Modelfile.</div>
       </div>
+      <details class="advanced-chat ollama-options">
+        <summary>Generation and model options</summary>
+        <div class="advanced-grid">
+          <div class="advanced-heading">Sampling</div>
+          <div class="field"><label for="ollama-top-p">Top-P</label><input id="ollama-top-p" data-ollama-option="top_p" type="number" min="0" max="1" step="0.01" value="0.9"><small class="field-help">Keeps likely tokens whose probabilities reach this cumulative value.</small></div>
+          <div class="field"><label for="ollama-top-k">Top-K</label><input id="ollama-top-k" data-ollama-option="top_k" type="number" min="0" max="10000" value="40"><small class="field-help">Limits choices to the K most likely next tokens; 0 disables it.</small></div>
+          <div class="field"><label for="ollama-min-p">Min-P</label><input id="ollama-min-p" data-ollama-option="min_p" type="number" min="0" max="1" step="0.01" value="0"><small class="field-help">Removes tokens unlikely relative to the best next token.</small></div>
+          <div class="field"><label for="ollama-repeat-penalty">Repeat penalty</label><input id="ollama-repeat-penalty" data-ollama-option="repeat_penalty" type="number" min="0" max="2" step="0.01" value="1.1"><small class="field-help">Discourages repeating recent text; 1 disables the penalty.</small></div>
+          <div class="field"><label for="ollama-repeat-last-n">Repeat last N</label><input id="ollama-repeat-last-n" data-ollama-option="repeat_last_n" type="number" min="-1" max="131072" value="64"><small class="field-help">How many recent tokens are checked for repeats; -1 uses context.</small></div>
+          <div class="field"><label for="ollama-seed">Seed</label><input id="ollama-seed" data-ollama-option="seed" type="number" min="-1" max="2147483647" value="0"><small class="field-help">A fixed seed can make sampling repeatable.</small></div>
+          <div class="field"><label for="ollama-stop">Stop sequences</label><textarea id="ollama-stop" data-ollama-option="stop" rows="2" placeholder="One sequence per line"></textarea><small class="field-help">Stops generation when any listed text appears.</small></div>
+          <div class="advanced-heading">Context, output, and hardware</div>
+          <div class="field"><label for="ollama-num-ctx">Context length</label><input id="ollama-num-ctx" data-ollama-option="num_ctx" type="number" min="1" max="131072" value="4096"><small class="field-help">Maximum context window in tokens; larger values use more memory.</small></div>
+          <div class="field"><label for="ollama-num-predict">Max output tokens</label><input id="ollama-num-predict" data-ollama-option="num_predict" type="number" min="-2" max="131072" value="-1"><small class="field-help">Reply token limit; -1 is unlimited, -2 fills the context.</small></div>
+          <div class="advanced-heading">Optional template overrides</div>
+          <div class="field"><label for="ollama-template">Prompt template</label><textarea id="ollama-template" data-ollama-option="template" rows="4" placeholder="Leave blank to use the GGUF/Ollama default"></textarea><small class="field-help">Overrides how chat messages are formatted for this model.</small></div>
+          <div class="field"><label for="ollama-license">License text</label><textarea id="ollama-license" data-ollama-option="license" rows="4" placeholder="Optional license text"></textarea><small class="field-help">Adds license information to the generated Ollama model.</small></div>
+          <div class="field"><label for="ollama-message">Example messages</label><textarea id="ollama-message" data-ollama-option="message" rows="4" placeholder="user Hello&#10;assistant Hi there!"></textarea><small class="field-help">Optional example conversation, one role and message per line.</small></div>
+        </div>
+      </details>
       <button class="primary" type="submit" id="ollama-create-btn">Create in Ollama</button>
     </form>
     <div class="create-log" id="ollama-log-panel">
@@ -569,6 +749,7 @@ const dlProgress = document.getElementById('dl-progress');
 const dlBar = document.getElementById('dl-bar');
 const dlPct = document.getElementById('dl-pct');
 const dlLabel = document.getElementById('dl-label');
+const cancelDownloadBtn = document.getElementById('cancel-download');
 
 function formatBytes(bytes){
   if (bytes == null) return '';
@@ -587,6 +768,7 @@ const nodeSource = document.getElementById('node-source');
 const nodeDest = document.getElementById('node-dest');
 
 let currentRepo = '';
+let activeDownloadJobId = null;
 
 lookupForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -649,6 +831,8 @@ pullForm.addEventListener('submit', async (e) => {
   nodeSource.classList.add('active');
   seenLines = 0;
   dlProgress.classList.add('visible');
+  cancelDownloadBtn.classList.add('visible');
+  cancelDownloadBtn.disabled = true;
   dlBar.style.width = '0%';
   dlPct.textContent = '0%';
   dlLabel.textContent = 'Downloading…';
@@ -662,13 +846,17 @@ pullForm.addEventListener('submit', async (e) => {
     const data = await res.json();
     if (!res.ok) {
       resultBox.innerHTML = `<span class="bad">${data.error}</span>`;
+      cancelDownloadBtn.classList.remove('visible');
       pullBtn.disabled = false;
       pullBtn.textContent = 'Download GGUF';
       return;
     }
+    activeDownloadJobId = data.job_id;
+    cancelDownloadBtn.disabled = false;
     pollStatus(data.job_id);
   } catch (err) {
     resultBox.innerHTML = `<span class="bad">${err}</span>`;
+    cancelDownloadBtn.classList.remove('visible');
     pullBtn.disabled = false;
     pullBtn.textContent = 'Download GGUF';
   }
@@ -720,7 +908,7 @@ function pollStatus(jobId){
         ? `Downloading… ${downloadedStr} / ${totalStr}`
         : `Downloading… ${downloadedStr}`;
     }
-    if (job.stage && job.stage !== 'downloading' && job.stage !== 'checking' && job.stage !== 'queued') {
+    if (job.stage && !['downloading', 'checking', 'queued', 'canceling', 'canceled'].includes(job.stage)) {
       dlBar.style.width = '100%';
       dlPct.textContent = '100%';
       dlLabel.textContent = 'Download complete';
@@ -737,18 +925,52 @@ function pollStatus(jobId){
 
     if (job.status === 'success') {
       clearInterval(interval);
+      cancelDownloadBtn.classList.remove('visible');
+      cancelDownloadBtn.textContent = 'Cancel';
+      cancelDownloadBtn.disabled = false;
+      activeDownloadJobId = null;
       resultBox.innerHTML = '<span class="ok">Done.</span> The model is ready in the Chat tab.';
       modelsLoaded = false;
       pullBtn.disabled = false;
       pullBtn.textContent = 'Download GGUF';
     } else if (job.status === 'error') {
       clearInterval(interval);
+      cancelDownloadBtn.classList.remove('visible');
+      cancelDownloadBtn.textContent = 'Cancel';
+      cancelDownloadBtn.disabled = false;
+      activeDownloadJobId = null;
       resultBox.innerHTML = `<span class="bad">${job.error}</span>`;
+      pullBtn.disabled = false;
+      pullBtn.textContent = 'Download GGUF';
+    } else if (job.status === 'canceled') {
+      clearInterval(interval);
+      cancelDownloadBtn.classList.remove('visible');
+      cancelDownloadBtn.textContent = 'Cancel';
+      cancelDownloadBtn.disabled = false;
+      activeDownloadJobId = null;
+      resultBox.innerHTML = '<span class="bad">Download canceled. The partial file was removed.</span>';
       pullBtn.disabled = false;
       pullBtn.textContent = 'Download GGUF';
     }
   }, 900);
 }
+
+cancelDownloadBtn.addEventListener('click', async () => {
+  if (!activeDownloadJobId || cancelDownloadBtn.disabled) return;
+  cancelDownloadBtn.disabled = true;
+  cancelDownloadBtn.textContent = 'Canceling...';
+  try {
+    const response = await fetch(`/api/pull/${activeDownloadJobId}/cancel`, {method: 'POST'});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not cancel the download.');
+    dlLabel.textContent = 'Canceling download...';
+  } catch (error) {
+    resultBox.innerHTML = `<span class="bad"></span>`;
+    resultBox.querySelector('span').textContent = error.message;
+    cancelDownloadBtn.disabled = false;
+    cancelDownloadBtn.textContent = 'Cancel';
+  }
+});
 
 // Tabs and direct local GGUF chat
 const tabs = document.querySelectorAll('.tab');
@@ -758,15 +980,66 @@ const chatForm = document.getElementById('chat-form');
 const chatInput = document.getElementById('chat-input');
 const sendChat = document.getElementById('send-chat');
 const chatError = document.getElementById('chat-error');
+const chatShell = document.querySelector('.chat-shell');
+const advancedChat = document.querySelector('.advanced-chat');
+const modelSettingFields = [...document.querySelectorAll('[data-model-setting]')];
+const samplingSettingFields = [...document.querySelectorAll('[data-sampling-setting]')];
+const chatSettingFields = [...modelSettingFields, ...samplingSettingFields];
 const ollamaGguf = document.getElementById('ollama-gguf');
 const ollamaName = document.getElementById('ollama-name');
 const ollamaForm = document.getElementById('ollama-form');
+const ollamaOptionFields = [...document.querySelectorAll('[data-ollama-option]')];
 const ollamaCreateBtn = document.getElementById('ollama-create-btn');
 const ollamaLogPanel = document.getElementById('ollama-log-panel');
 const ollamaLogLines = document.getElementById('ollama-log-lines');
 const ollamaResult = document.getElementById('ollama-result');
 const histories = {};
 let modelsLoaded = false;
+
+advancedChat.addEventListener('toggle', () => {
+  chatShell.classList.toggle('settings-expanded', advancedChat.open);
+  if (advancedChat.open) {
+    requestAnimationFrame(() => advancedChat.scrollIntoView({behavior: 'smooth', block: 'nearest'}));
+  }
+});
+
+let savedChatSettings = {};
+try { savedChatSettings = JSON.parse(localStorage.getItem('hf2ollama-chat-settings') || '{}'); } catch (_) {}
+if (!Object.keys(savedChatSettings).length) {
+  const oldCtx = localStorage.getItem('hf2ollama-chat-n-ctx');
+  const oldGpuLayers = localStorage.getItem('hf2ollama-chat-n-gpu-layers');
+  if (oldCtx !== null) savedChatSettings.n_ctx = oldCtx;
+  if (oldGpuLayers !== null) savedChatSettings.n_gpu_layers = oldGpuLayers;
+}
+chatSettingFields.forEach(field => {
+  const key = field.dataset.modelSetting || field.dataset.samplingSetting;
+  if (!Object.prototype.hasOwnProperty.call(savedChatSettings, key)) return;
+  if (field.type === 'checkbox') field.checked = Boolean(savedChatSettings[key]);
+  else if (savedChatSettings[key] !== null) field.value = savedChatSettings[key];
+});
+
+function fieldValue(field){
+  if (field.type === 'checkbox') return field.checked;
+  if (field.value === '') return null;
+  if (field.type === 'number') return field.step === 'any' ? Number(field.value) : Number.parseInt(field.value, 10);
+  return field.value;
+}
+
+function saveChatSettings(){
+  const settings = {};
+  chatSettingFields.forEach(field => {
+    const key = field.dataset.modelSetting || field.dataset.samplingSetting;
+    settings[key] = fieldValue(field);
+  });
+  localStorage.setItem('hf2ollama-chat-settings', JSON.stringify(settings));
+}
+chatSettingFields.forEach(field => field.addEventListener('change', saveChatSettings));
+
+function collectSettings(fields, attribute){
+  const result = {};
+  fields.forEach(field => { result[field.dataset[attribute]] = fieldValue(field); });
+  return result;
+}
 
 function activateTab(tabName){
   const tab = document.querySelector(`.tab[data-tab="${tabName}"]`) || document.querySelector('.tab[data-tab="download"]');
@@ -888,6 +1161,14 @@ chatForm.addEventListener('submit', async event => {
   const model = chatModel.value;
   const content = chatInput.value.trim();
   if (!model || !content || sendChat.disabled) return;
+  const invalidField = chatSettingFields.find(field => !field.checkValidity());
+  if (invalidField) {
+    invalidField.reportValidity();
+    return;
+  }
+  const modelSettings = collectSettings(modelSettingFields, 'modelSetting');
+  const samplingSettings = collectSettings(samplingSettingFields, 'samplingSetting');
+  saveChatSettings();
 
   const history = chatHistory();
   history.push({role: 'user', content});
@@ -897,12 +1178,13 @@ chatForm.addEventListener('submit', async event => {
   const pending = addMessageElement('assistant', 'Thinking...', true);
   sendChat.disabled = true;
   chatModel.disabled = true;
+  chatSettingFields.forEach(field => { field.disabled = true; });
 
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({model, messages: history})
+      body: JSON.stringify({model, messages: history, ...modelSettings, ...samplingSettings})
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Chat request failed.');
@@ -913,6 +1195,7 @@ chatForm.addEventListener('submit', async event => {
     pending.remove();
     sendChat.disabled = false;
     chatModel.disabled = false;
+    chatSettingFields.forEach(field => { field.disabled = false; });
     renderChat();
     chatInput.focus();
   }
@@ -934,6 +1217,11 @@ ollamaForm.addEventListener('submit', async event => {
   const gguf = ollamaGguf.value;
   const model_name = ollamaName.value.trim();
   if (!gguf || !model_name || ollamaCreateBtn.disabled) return;
+  const invalidOption = ollamaOptionFields.find(field => !field.checkValidity());
+  if (invalidOption) {
+    invalidOption.reportValidity();
+    return;
+  }
 
   ollamaCreateBtn.disabled = true;
   ollamaCreateBtn.textContent = 'Creating...';
@@ -949,7 +1237,13 @@ ollamaForm.addEventListener('submit', async event => {
         gguf,
         model_name,
         system_prompt: document.getElementById('ollama-system').value.trim(),
-        temperature: document.getElementById('ollama-temperature').value
+        temperature: document.getElementById('ollama-temperature').value,
+        ...Object.fromEntries(ollamaOptionFields.map(field => {
+          let value = field.value;
+          if (field.type === 'number' && value !== '') value = field.step === 'any' ? Number(value) : Number.parseInt(value, 10);
+          if (field.tagName === 'SELECT' && (value === 'true' || value === 'false')) value = value === 'true';
+          return [field.dataset.ollamaOption, value];
+        }))
       })
     });
     const data = await response.json();
